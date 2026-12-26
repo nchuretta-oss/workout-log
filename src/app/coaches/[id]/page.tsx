@@ -39,20 +39,22 @@ export default async function CoachProfilePage({
             {profile.bio || "This coach has not added a bio yet."}
           </p>
         </section>
-        <section className="panel mt-4 p-4">
-          <p className="kicker">Athletes</p>
-          {profile.athletes.length === 0 ? (
-            <p className="mt-2 text-sm text-[var(--muted)]">No athletes linked yet.</p>
-          ) : (
-            <ul className="mt-3 space-y-2">
-              {profile.athletes.map((athlete) => (
-                <li key={athlete.id} className="rounded-sm bg-[var(--panel-2)] px-3 py-2">
-                  {athlete.displayName}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+        {user.id === profile.id ? (
+          <section className="panel mt-4 p-4">
+            <p className="kicker">Your athletes</p>
+            {profile.athletes.length === 0 ? (
+              <p className="mt-2 text-sm text-[var(--muted)]">No athletes linked yet.</p>
+            ) : (
+              <ul className="mt-3 space-y-2">
+                {profile.athletes.map((athlete) => (
+                  <li key={athlete.id} className="rounded-sm bg-[var(--panel-2)] px-3 py-2">
+                    {athlete.displayName}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : null}
       </main>
     </div>
   );

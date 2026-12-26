@@ -21,6 +21,16 @@ export async function GET(_request: Request, context: RouteContext) {
   if (!isVisitorId(id)) return json({ error: "Coach not found" }, 404);
   const profile = await getCoachProfile(id);
   if (!profile) return json({ error: "Coach not found" }, 404);
+  if (user.id !== profile.id) {
+    return json({
+      profile: {
+        id: profile.id,
+        username: profile.username,
+        displayName: profile.displayName,
+        bio: profile.bio,
+      },
+    });
+  }
   return json({ profile });
 }
 

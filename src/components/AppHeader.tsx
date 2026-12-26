@@ -21,6 +21,9 @@ export async function AppHeader({ action }: { action?: React.ReactNode }) {
               <Link href="/" className="rounded-sm border border-[var(--line)] px-3 py-2 text-sm font-semibold uppercase tracking-wide">
                 Log
               </Link>
+              <Link href="/metrics" className="rounded-sm border border-[var(--line)] px-3 py-2 text-sm font-semibold uppercase tracking-wide">
+                Graphs
+              </Link>
               <Link href="/coaches" className="rounded-sm border border-[var(--line)] px-3 py-2 text-sm font-semibold uppercase tracking-wide">
                 Coaches
               </Link>
