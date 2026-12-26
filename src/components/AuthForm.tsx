@@ -61,15 +61,11 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         />
       </label>
       {error ? (
-        <p className="rounded-xl border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-2 text-sm text-[var(--danger)]">
+        <p className="rounded-sm border border-[var(--danger)]/40 bg-[var(--danger)]/10 px-3 py-2 text-sm text-[var(--danger)]">
           {error}
         </p>
       ) : null}
-      <button
-        type="submit"
-        disabled={busy}
-        className="w-full rounded-2xl bg-[var(--accent)] px-4 py-3.5 text-base font-semibold text-[#1a1408] disabled:opacity-60"
-      >
+      <button type="submit" disabled={busy} className="btn-primary w-full">
         {busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"}
       </button>
       <p className="text-center text-sm text-[var(--muted)]">

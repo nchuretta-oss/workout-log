@@ -38,16 +38,15 @@ export default async function EditWorkoutPage({
   return (
     <div className="min-h-screen">
       <AppHeader
-        signedIn
-        developer={user.role === "developer"}
         action={
-          <Link href={`/workouts/${workout.id}`} className="text-sm font-medium text-[var(--muted)]">
+          <Link href={`/workouts/${workout.id}`} className="text-sm font-semibold uppercase tracking-wide text-[var(--muted)]">
             Cancel
           </Link>
         }
       />
-      <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
-        <h2 className="mb-5 text-2xl font-semibold tracking-tight">Edit workout</h2>
+      <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
+        <p className="kicker">Session</p>
+        <h2 className="mt-1 mb-5 text-4xl font-bold leading-none">Edit workout</h2>
         <WorkoutForm workoutId={workout.id} initial={initial} />
       </main>
     </div>

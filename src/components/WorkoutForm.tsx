@@ -328,7 +328,7 @@ export function WorkoutForm({
         <button
           type="submit"
           disabled={saving}
-          className="flex-1 rounded-2xl bg-[var(--accent)] px-4 py-3.5 text-base font-semibold text-[#1a1408] disabled:opacity-60"
+          className="btn-primary flex-1"
         >
           {saving ? "Saving…" : workoutId ? "Save changes" : "Save workout"}
         </button>

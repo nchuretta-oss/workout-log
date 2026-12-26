@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { requireUser } from "@/lib/auth";
+import { getAthleteCoach, getCoachProfile } from "@/lib/coaching";
 import { formatWorkoutDate } from "@/lib/format";
 import { listWorkouts } from "@/lib/workouts";
 
@@ -9,41 +10,68 @@ export const dynamic = "force-dynamic";
 export default async function HomePage() {
   const user = await requireUser();
   const workouts = await listWorkouts(user.visitorId);
+  const coachProfile = user.role === "coach" ? await getCoachProfile(user.id) : null;
+  const linkedCoach = user.role === "athlete" ? await getAthleteCoach(user.id) : null;
 
   return (
     <div className="min-h-screen">
       <AppHeader
-        signedIn
-        developer={user.role === "developer"}
         action={
-          <Link
-            href="/workouts/new"
-            className="hidden rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[#1a1408] sm:inline-flex"
-          >
+          <Link href="/workouts/new" className="btn-primary hidden sm:inline-flex">
             Log workout
           </Link>
         }
       />
-      <main className="mx-auto w-full max-w-3xl px-4 py-6 pb-28 sm:px-6 sm:pb-10">
-        <div className="mb-5 flex items-end justify-between gap-3">
-          <div>
-            <h2 className="text-2xl font-semibold tracking-tight">Past workouts</h2>
-            <p className="mt-1 text-sm text-[var(--muted)]">
-              Signed in as {user.username}. Workouts stay with this account.
-            </p>
-          </div>
+      <main className="mx-auto w-full max-w-4xl px-4 py-6 pb-28 sm:px-6 sm:pb-10">
+        <div className="mb-5">
+          <p className="kicker">Training log</p>
+          <h2 className="mt-1 text-4xl font-bold leading-none">Past sessions</h2>
+          <p className="mt-2 text-sm text-[var(--muted)]">
+            Signed in as {user.username}
+            {user.role !== "user" ? ` · ${user.role}` : ""}. Workouts stay with this account.
+          </p>
         </div>
 
+        {linkedCoach ? (
+          <Link href={`/coaches/${linkedCoach.id}`} className="panel mb-4 block p-4">
+            <p className="kicker">Your coach</p>
+            <p className="mt-1 text-2xl font-bold">{linkedCoach.displayName}</p>
+            <p className="text-sm text-[var(--muted)]">Open coach profile</p>
+          </Link>
+        ) : null}
+
+        {coachProfile ? (
+          <section className="panel mb-4 p-4">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <div>
+                <p className="kicker">Roster</p>
+                <h3 className="text-2xl font-bold">Linked athletes</h3>
+              </div>
+              <Link href={`/coaches/${coachProfile.id}`} className="text-sm font-semibold uppercase tracking-wide text-[var(--accent)]">
+                Profile
+              </Link>
+            </div>
+            {coachProfile.athletes.length === 0 ? (
+              <p className="text-sm text-[var(--muted)]">No athletes linked yet.</p>
+            ) : (
+              <ul className="space-y-2">
+                {coachProfile.athletes.map((athlete) => (
+                  <li key={athlete.id} className="rounded-sm bg-[var(--panel-2)] px-3 py-2">
+                    {athlete.displayName}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : null}
+
         {workouts.length === 0 ? (
-          <section className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] px-5 py-10 text-center">
-            <p className="text-lg font-medium">No workouts yet</p>
+          <section className="panel px-5 py-10 text-center">
+            <p className="text-2xl font-bold">No sessions yet</p>
             <p className="mx-auto mt-2 max-w-md text-sm text-[var(--muted)]">
               Log a session with the date, exercises, sets, reps, weight or duration, and notes.
             </p>
-            <Link
-              href="/workouts/new"
-              className="mt-6 inline-flex rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[#1a1408]"
-            >
+            <Link href="/workouts/new" className="btn-primary mt-6">
               Log your first workout
             </Link>
           </section>
@@ -51,23 +79,18 @@ export default async function HomePage() {
           <ul className="space-y-3">
             {workouts.map((workout) => (
               <li key={workout.id}>
-                <Link
-                  href={`/workouts/${workout.id}`}
-                  className="block rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4 transition hover:border-[var(--accent)]/70"
-                >
+                <Link href={`/workouts/${workout.id}`} className="panel block p-4 transition hover:bg-[var(--panel-2)]">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-[var(--accent)]">
-                        {formatWorkoutDate(workout.performedOn)}
-                      </p>
-                      <p className="mt-1 truncate text-lg font-semibold">
+                      <p className="kicker">{formatWorkoutDate(workout.performedOn)}</p>
+                      <p className="mt-1 truncate text-2xl font-bold">
                         {workout.exerciseNames.join(" · ") || "Workout"}
                       </p>
                       {workout.notes ? (
                         <p className="mt-1 line-clamp-2 text-sm text-[var(--muted)]">{workout.notes}</p>
                       ) : null}
                     </div>
-                    <p className="shrink-0 text-sm text-[var(--muted)]">
+                    <p className="shrink-0 text-sm font-semibold uppercase tracking-wide text-[var(--muted)]">
                       {workout.setCount} {workout.setCount === 1 ? "set" : "sets"}
                     </p>
                   </div>
@@ -79,10 +102,7 @@ export default async function HomePage() {
       </main>
 
       <div className="fixed inset-x-0 bottom-0 border-t border-[var(--line)] bg-[var(--bg)]/95 p-3 sm:hidden">
-        <Link
-          href="/workouts/new"
-          className="flex w-full items-center justify-center rounded-2xl bg-[var(--accent)] px-4 py-3.5 text-base font-semibold text-[#1a1408]"
-        >
+        <Link href="/workouts/new" className="btn-primary w-full">
           Log workout
         </Link>
       </div>

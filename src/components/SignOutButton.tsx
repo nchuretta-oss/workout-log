@@ -15,7 +15,7 @@ export function SignOutButton() {
     <button
       type="button"
       onClick={onSignOut}
-      className="rounded-xl border border-[var(--line)] px-3 py-2 text-sm font-medium text-[var(--muted)]"
+      className="rounded-sm border border-[var(--line)] px-3 py-2 text-sm font-semibold uppercase tracking-wide text-[var(--muted)]"
     >
       Sign out
     </button>

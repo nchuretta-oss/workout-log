@@ -23,27 +23,20 @@ export default async function WorkoutDetailPage({
   return (
     <div className="min-h-screen">
       <AppHeader
-        signedIn
-        developer={user.role === "developer"}
         action={
-          <Link href="/" className="text-sm font-medium text-[var(--muted)]">
+          <Link href="/" className="text-sm font-semibold uppercase tracking-wide text-[var(--muted)]">
             All workouts
           </Link>
         }
       />
-      <main className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6">
+      <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
         <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="text-sm font-medium text-[var(--accent)]">
-              {formatWorkoutDate(workout.performedOn)}
-            </p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight">Workout</h2>
+            <p className="kicker">{formatWorkoutDate(workout.performedOn)}</p>
+            <h2 className="mt-1 text-4xl font-bold leading-none">Workout</h2>
           </div>
           <div className="flex flex-wrap items-start gap-2">
-            <Link
-              href={`/workouts/${workout.id}/edit`}
-              className="rounded-xl bg-[var(--accent)] px-4 py-2.5 text-sm font-semibold text-[#1a1408]"
-            >
+            <Link href={`/workouts/${workout.id}/edit`} className="btn-primary">
               Edit
             </Link>
             <DeleteWorkoutButton workoutId={workout.id} />
@@ -51,7 +44,7 @@ export default async function WorkoutDetailPage({
         </div>
 
         {workout.notes ? (
-          <section className="mb-4 rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+          <section className="panel mb-4 p-4">
             <h3 className="text-sm font-medium text-[var(--muted)]">Notes</h3>
             <p className="mt-2 whitespace-pre-wrap">{workout.notes}</p>
           </section>
@@ -61,7 +54,7 @@ export default async function WorkoutDetailPage({
           {workout.exercises.map((exercise) => (
             <section
               key={exercise.id}
-              className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4"
+              className="panel p-4"
             >
               <h3 className="text-lg font-semibold">{exercise.name}</h3>
               {exercise.notes ? (

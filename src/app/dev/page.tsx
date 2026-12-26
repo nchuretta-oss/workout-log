@@ -1,40 +1,37 @@
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
+import { LinkAccountsForm } from "@/components/LinkAccountsForm";
 import { requireDeveloper } from "@/lib/auth";
+import { listAccounts, listLinks } from "@/lib/coaching";
 import { listCourses, listPrograms } from "@/lib/training";
 
 export const dynamic = "force-dynamic";
 
 export default async function DevHomePage() {
   const user = await requireDeveloper();
-  const [programs, courses] = await Promise.all([listPrograms(user.id), listCourses(user.id)]);
+  const [programs, courses, accounts, links] = await Promise.all([
+    listPrograms(user.id),
+    listCourses(user.id),
+    listAccounts(),
+    listLinks(),
+  ]);
 
   return (
     <div className="min-h-screen">
-      <AppHeader
-        signedIn
-        developer
-        action={
-          <Link href="/" className="text-sm font-medium text-[var(--muted)]">
-            Workout log
-          </Link>
-        }
-      />
-      <main className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6 sm:px-6">
+      <AppHeader />
+      <main className="mx-auto w-full max-w-4xl space-y-5 px-4 py-6 sm:px-6">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Dev mode</h2>
-          <p className="mt-1 text-sm text-[var(--muted)]">
-            Add workout programs and courses for NickFit02.
+          <p className="kicker">Control room</p>
+          <h2 className="mt-1 text-4xl font-bold leading-none">Dev mode</h2>
+          <p className="mt-2 text-sm text-[var(--muted)]">
+            Add programs and courses, and connect athlete accounts to coaches.
           </p>
         </div>
 
-        <section className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+        <section className="panel p-4">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h3 className="text-lg font-semibold">Programs</h3>
-            <Link
-              href="/dev/programs/new"
-              className="rounded-xl bg-[var(--accent)] px-3 py-2 text-sm font-semibold text-[#1a1408]"
-            >
+            <h3 className="text-2xl font-bold">Programs</h3>
+            <Link href="/dev/programs/new" className="btn-primary">
               Add program
             </Link>
           </div>
@@ -43,8 +40,8 @@ export default async function DevHomePage() {
           ) : (
             <ul className="space-y-2">
               {programs.map((program) => (
-                <li key={program.id} className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3">
-                  <p className="font-medium">{program.title}</p>
+                <li key={program.id} className="rounded-sm bg-[var(--panel-2)] p-3">
+                  <p className="font-semibold">{program.title}</p>
                   <p className="text-sm text-[var(--muted)]">
                     {program.workoutCount} {program.workoutCount === 1 ? "workout" : "workouts"}
                   </p>
@@ -54,13 +51,10 @@ export default async function DevHomePage() {
           )}
         </section>
 
-        <section className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+        <section className="panel p-4">
           <div className="mb-3 flex items-center justify-between gap-3">
-            <h3 className="text-lg font-semibold">Courses</h3>
-            <Link
-              href="/dev/courses/new"
-              className="rounded-xl bg-[var(--accent)] px-3 py-2 text-sm font-semibold text-[#1a1408]"
-            >
+            <h3 className="text-2xl font-bold">Courses</h3>
+            <Link href="/dev/courses/new" className="btn-primary">
               Add course
             </Link>
           </div>
@@ -69,8 +63,8 @@ export default async function DevHomePage() {
           ) : (
             <ul className="space-y-2">
               {courses.map((course) => (
-                <li key={course.id} className="rounded-xl border border-[var(--line)] bg-[var(--bg)] p-3">
-                  <p className="font-medium">{course.title}</p>
+                <li key={course.id} className="rounded-sm bg-[var(--panel-2)] p-3">
+                  <p className="font-semibold">{course.title}</p>
                   <p className="text-sm text-[var(--muted)]">
                     {course.lessonCount} {course.lessonCount === 1 ? "lesson" : "lessons"}
                   </p>
@@ -80,12 +74,26 @@ export default async function DevHomePage() {
           )}
         </section>
 
-        <section className="rounded-2xl border border-dashed border-[var(--line)] bg-[var(--panel)] p-4">
-          <h3 className="text-lg font-semibold">Coach and athlete linking</h3>
-          <p className="mt-2 text-sm text-[var(--muted)]">
-            This space is reserved for connecting athletes to coaches. The data model already has
-            coach and athlete roles plus a link table, and the linking flow will be added later.
+        <section className="panel p-4">
+          <h3 className="text-2xl font-bold">Coach and athlete linking</h3>
+          <p className="mt-2 mb-4 text-sm text-[var(--muted)]">
+            Connect an athlete account to a coach. Linking sets those accounts to the coach and athlete roles.
           </p>
+          <LinkAccountsForm accounts={accounts} />
+          <div className="mt-4">
+            <p className="kicker mb-2">Active links</p>
+            {links.length === 0 ? (
+              <p className="text-sm text-[var(--muted)]">No athletes linked yet.</p>
+            ) : (
+              <ul className="space-y-2">
+                {links.map((link) => (
+                  <li key={link.id} className="rounded-sm bg-[var(--panel-2)] px-3 py-2 text-sm">
+                    {link.athleteUsername} → {link.coachUsername}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </section>
       </main>
     </div>
