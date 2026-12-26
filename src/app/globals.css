@@ -1,0 +1,52 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #12110e;
+  --panel: #1c1a16;
+  --line: #3a3428;
+  --text: #f4efe4;
+  --muted: #b7ad9a;
+  --accent: #e0a21a;
+  --danger: #e36a5c;
+  --background: var(--bg);
+  --foreground: var(--text);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  background:
+    radial-gradient(circle at top, rgba(224, 162, 26, 0.12), transparent 32%),
+    var(--bg);
+  color: var(--text);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+.field {
+  width: 100%;
+  border-radius: 0.85rem;
+  border: 1px solid var(--line);
+  background: #14130f;
+  color: var(--text);
+  padding: 0.7rem 0.8rem;
+  font-size: 1rem;
+}
+
+.field:focus {
+  outline: 2px solid rgba(224, 162, 26, 0.55);
+  outline-offset: 1px;
+}
+
+.field::placeholder {
+  color: #7f7768;
+}
