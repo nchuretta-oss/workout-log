@@ -1,4 +1,4 @@
-import { requireVisitorId } from "@/lib/visitor";
+import { requireApiUser } from "@/lib/auth";
 import { isVisitorId } from "@/lib/visitor-id";
 import { deleteWorkout, getWorkout, updateWorkout } from "@/lib/workouts";
 import { parseWorkoutInput, ValidationError } from "@/lib/validate";
@@ -17,10 +17,11 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, context: RouteContext) {
   try {
-    const visitorId = await requireVisitorId();
+    const user = await requireApiUser();
+    if (user instanceof Response) return user;
     const { id } = await context.params;
     if (!isVisitorId(id)) return json({ error: "Workout not found" }, 404);
-    const workout = await getWorkout(visitorId, id);
+    const workout = await getWorkout(user.visitorId, id);
     if (!workout) return json({ error: "Workout not found" }, 404);
     return json({ workout });
   } catch {
@@ -30,11 +31,12 @@ export async function GET(_request: Request, context: RouteContext) {
 
 export async function PUT(request: Request, context: RouteContext) {
   try {
-    const visitorId = await requireVisitorId();
+    const user = await requireApiUser();
+    if (user instanceof Response) return user;
     const { id } = await context.params;
     if (!isVisitorId(id)) return json({ error: "Workout not found" }, 404);
     const input = parseWorkoutInput(await request.json());
-    const updated = await updateWorkout(visitorId, id, input);
+    const updated = await updateWorkout(user.visitorId, id, input);
     if (!updated) return json({ error: "Workout not found" }, 404);
     return json({ id });
   } catch (error) {
@@ -47,10 +49,11 @@ export async function PUT(request: Request, context: RouteContext) {
 
 export async function DELETE(_request: Request, context: RouteContext) {
   try {
-    const visitorId = await requireVisitorId();
+    const user = await requireApiUser();
+    if (user instanceof Response) return user;
     const { id } = await context.params;
     if (!isVisitorId(id)) return json({ error: "Workout not found" }, 404);
-    const deleted = await deleteWorkout(visitorId, id);
+    const deleted = await deleteWorkout(user.visitorId, id);
     if (!deleted) return json({ error: "Workout not found" }, 404);
     return new Response(null, {
       status: 204,

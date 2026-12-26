@@ -2,7 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { WorkoutForm } from "@/components/WorkoutForm";
-import { isVisitorId, requireVisitorId } from "@/lib/visitor";
+import { requireUser } from "@/lib/auth";
+import { isVisitorId } from "@/lib/visitor";
 import type { WorkoutInput } from "@/lib/types";
 import { getWorkout } from "@/lib/workouts";
 
@@ -15,8 +16,8 @@ export default async function EditWorkoutPage({
 }) {
   const { id } = await params;
   if (!isVisitorId(id)) notFound();
-  const visitorId = await requireVisitorId();
-  const workout = await getWorkout(visitorId, id);
+  const user = await requireUser();
+  const workout = await getWorkout(user.visitorId, id);
   if (!workout) notFound();
 
   const initial: WorkoutInput = {
@@ -37,6 +38,8 @@ export default async function EditWorkoutPage({
   return (
     <div className="min-h-screen">
       <AppHeader
+        signedIn
+        developer={user.role === "developer"}
         action={
           <Link href={`/workouts/${workout.id}`} className="text-sm font-medium text-[var(--muted)]">
             Cancel

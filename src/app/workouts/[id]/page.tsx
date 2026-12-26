@@ -2,8 +2,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { DeleteWorkoutButton } from "@/components/DeleteWorkoutButton";
+import { requireUser } from "@/lib/auth";
 import { formatDuration, formatWorkoutDate } from "@/lib/format";
-import { isVisitorId, requireVisitorId } from "@/lib/visitor";
+import { isVisitorId } from "@/lib/visitor";
 import { getWorkout } from "@/lib/workouts";
 
 export const dynamic = "force-dynamic";
@@ -15,13 +16,15 @@ export default async function WorkoutDetailPage({
 }) {
   const { id } = await params;
   if (!isVisitorId(id)) notFound();
-  const visitorId = await requireVisitorId();
-  const workout = await getWorkout(visitorId, id);
+  const user = await requireUser();
+  const workout = await getWorkout(user.visitorId, id);
   if (!workout) notFound();
 
   return (
     <div className="min-h-screen">
       <AppHeader
+        signedIn
+        developer={user.role === "developer"}
         action={
           <Link href="/" className="text-sm font-medium text-[var(--muted)]">
             All workouts

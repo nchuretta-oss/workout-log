@@ -172,13 +172,14 @@ export async function getWorkout(
 export async function createWorkout(
   visitorId: string,
   input: WorkoutInput,
+  userId?: string,
 ): Promise<string> {
   const workoutId = randomUUID();
   await withTransaction(async (query) => {
     await query(
-      `insert into workouts (id, visitor_id, performed_on, notes)
-       values ($1, $2, $3, $4)`,
-      [workoutId, visitorId, input.performedOn, input.notes],
+      `insert into workouts (id, visitor_id, user_id, performed_on, notes)
+       values ($1, $2, $3, $4, $5)`,
+      [workoutId, visitorId, userId ?? null, input.performedOn, input.notes],
     );
     await insertExercises(query, workoutId, input);
   });

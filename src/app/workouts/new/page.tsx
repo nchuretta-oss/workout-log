@@ -1,11 +1,17 @@
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { WorkoutForm } from "@/components/WorkoutForm";
+import { requireUser } from "@/lib/auth";
 
-export default function NewWorkoutPage() {
+export const dynamic = "force-dynamic";
+
+export default async function NewWorkoutPage() {
+  const user = await requireUser();
   return (
     <div className="min-h-screen">
       <AppHeader
+        signedIn
+        developer={user.role === "developer"}
         action={
           <Link href="/" className="text-sm font-medium text-[var(--muted)]">
             Cancel

@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Workout Log",
-  description: "Log workouts, review past sessions, and keep your training history in one place.",
+  title: "NickFit02",
+  description: "Sign in to log workouts, review past sessions, and manage training programs.",
 };
 
 export default function RootLayout({
@@ -25,7 +25,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
-        <meta property="og:title" content="Workout Log" />
+        <meta property="og:title" content="NickFit02" />
         <meta property="og:image" content="/og.jpg" />
         <meta property="og:image:type" content="image/jpeg" />
         <meta property="og:image:width" content="1200" />

@@ -1,18 +1,20 @@
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
+import { requireUser } from "@/lib/auth";
 import { formatWorkoutDate } from "@/lib/format";
-import { requireVisitorId } from "@/lib/visitor";
 import { listWorkouts } from "@/lib/workouts";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const visitorId = await requireVisitorId();
-  const workouts = await listWorkouts(visitorId);
+  const user = await requireUser();
+  const workouts = await listWorkouts(user.visitorId);
 
   return (
     <div className="min-h-screen">
       <AppHeader
+        signedIn
+        developer={user.role === "developer"}
         action={
           <Link
             href="/workouts/new"
@@ -27,7 +29,7 @@ export default async function HomePage() {
           <div>
             <h2 className="text-2xl font-semibold tracking-tight">Past workouts</h2>
             <p className="mt-1 text-sm text-[var(--muted)]">
-              Saved for this browser. No account needed.
+              Signed in as {user.username}. Workouts stay with this account.
             </p>
           </div>
         </div>
