@@ -10,7 +10,7 @@ export default function LoginPage() {
           <p className="kicker">Session start</p>
           <h2 className="mt-2 text-5xl font-bold leading-none sm:text-6xl">Train. Log. Repeat.</h2>
           <p className="mt-4 max-w-md text-base text-[var(--muted)]">
-            Sign in to open your NickFit02 training log, coach profile, and linked athletes.
+            Sign in with your username or email to open your NickFit02 training log.
           </p>
         </section>
         <section className="panel p-4 sm:p-5">

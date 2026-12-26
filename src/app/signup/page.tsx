@@ -10,7 +10,7 @@ export default function SignupPage() {
           <p className="kicker">New athlete</p>
           <h2 className="mt-2 text-5xl font-bold leading-none sm:text-6xl">Join the floor.</h2>
           <p className="mt-4 max-w-md text-base text-[var(--muted)]">
-            Create an account so your workouts stay with you after you sign in.
+            Create an account with a username, email, and password so your workouts stay with you.
           </p>
         </section>
         <section className="panel p-4 sm:p-5">

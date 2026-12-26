@@ -27,6 +27,9 @@ export async function AppHeader({ action }: { action?: React.ReactNode }) {
               <Link href="/coaches" className="rounded-sm border border-[var(--line)] px-3 py-2 text-sm font-semibold uppercase tracking-wide">
                 Coaches
               </Link>
+              <Link href="/account" className="rounded-sm border border-[var(--line)] px-3 py-2 text-sm font-semibold uppercase tracking-wide">
+                Account
+              </Link>
               {user.role === "coach" ? (
                 <Link
                   href={`/coaches/${user.id}`}

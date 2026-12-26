@@ -28,9 +28,24 @@ export default async function HomePage() {
           <h2 className="mt-1 text-4xl font-bold leading-none">Past sessions</h2>
           <p className="mt-2 text-sm text-[var(--muted)]">
             Signed in as {user.username}
+            {user.email ? ` · ${user.email}` : ""}
             {user.role !== "user" ? ` · ${user.role}` : ""}. Workouts stay with this account.
           </p>
         </div>
+
+        {!user.email && user.role !== "developer" ? (
+          <section className="panel mb-4 p-4">
+            <p className="kicker">Account</p>
+            <p className="mt-1 text-lg font-bold">Add an email to this account</p>
+            <p className="mt-1 text-sm text-[var(--muted)]">
+              You can still sign in with your username. Adding an email lets you sign in with that
+              address too.
+            </p>
+            <Link href="/account" className="btn-primary mt-4">
+              Add email
+            </Link>
+          </section>
+        ) : null}
 
         {linkedCoach ? (
           <Link href={`/coaches/${linkedCoach.id}`} className="panel mb-4 block p-4">

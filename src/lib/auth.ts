@@ -15,6 +15,7 @@ export type UserRole = "user" | "developer" | "coach" | "athlete";
 export type AuthUser = {
   id: string;
   username: string;
+  email: string | null;
   role: UserRole;
   visitorId: string;
 };
@@ -22,6 +23,7 @@ export type AuthUser = {
 type UserRow = {
   id: string;
   username: string;
+  email: string | null;
   role: UserRole;
   visitor_id: string;
   password_hash: string;
@@ -53,6 +55,30 @@ export function validateSignupPassword(password: string): string | null {
   return null;
 }
 
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+export function validateEmail(email: string): string | null {
+  const value = normalizeEmail(email);
+  if (!value) return "Email is required";
+  if (value.length > 254) return "Email is too long";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+    return "Enter a valid email address";
+  }
+  return null;
+}
+
+function toAuthUser(row: UserRow): AuthUser {
+  return {
+    id: row.id,
+    username: row.username,
+    email: row.email,
+    role: row.role,
+    visitorId: row.visitor_id,
+  };
+}
+
 export async function ensureDevUser(): Promise<void> {
   const existing = await sql<{ id: string }>(
     `select id from users where lower(username) = lower($1)`,
@@ -75,12 +101,33 @@ export async function ensureDevUser(): Promise<void> {
 
 async function findUserByUsername(username: string): Promise<UserRow | null> {
   const rows = await sql<UserRow>(
-    `select id, username, role, visitor_id, password_hash
+    `select id, username, email, role, visitor_id, password_hash
      from users
      where lower(username) = lower($1)`,
     [normalizeUsername(username)],
   );
   return rows[0] ?? null;
+}
+
+async function findUserByEmail(email: string): Promise<UserRow | null> {
+  const value = normalizeEmail(email);
+  if (!value) return null;
+  const rows = await sql<UserRow>(
+    `select id, username, email, role, visitor_id, password_hash
+     from users
+     where email is not null and lower(email) = lower($1)`,
+    [value],
+  );
+  return rows[0] ?? null;
+}
+
+async function findUserByLogin(identifier: string): Promise<UserRow | null> {
+  const value = identifier.trim();
+  if (!value) return null;
+  if (value.includes("@")) {
+    return (await findUserByEmail(value)) ?? (await findUserByUsername(value));
+  }
+  return (await findUserByUsername(value)) ?? (await findUserByEmail(value));
 }
 
 async function claimVisitorWorkouts(user: AuthUser, browserVisitorId: string | null): Promise<void> {
@@ -142,7 +189,7 @@ export async function getSessionUser(): Promise<AuthUser | null> {
   if (!token) return null;
 
   const rows = await sql<UserRow & { expires_at: string | Date }>(
-    `select u.id, u.username, u.role, u.visitor_id, u.password_hash, s.expires_at
+    `select u.id, u.username, u.email, u.role, u.visitor_id, u.password_hash, s.expires_at
      from sessions s
      join users u on u.id = s.user_id
      where s.token_hash = $1`,
@@ -154,12 +201,7 @@ export async function getSessionUser(): Promise<AuthUser | null> {
     await sql(`delete from sessions where token_hash = $1`, [hashToken(token)]);
     return null;
   }
-  return {
-    id: row.id,
-    username: row.username,
-    role: row.role,
-    visitorId: row.visitor_id,
-  };
+  return toAuthUser(row);
 }
 
 export async function requireUser(): Promise<AuthUser> {
@@ -197,26 +239,47 @@ export async function requireApiDeveloper(): Promise<AuthUser | Response> {
   return user;
 }
 
-export async function signIn(username: string, password: string): Promise<AuthUser | null> {
+export async function signIn(identifier: string, password: string): Promise<AuthUser | null> {
   await ensureDevUser();
-  const row = await findUserByUsername(username);
+  const row = await findUserByLogin(identifier);
   if (!row) return null;
   const ok = await verifyPassword(password, row.password_hash);
   if (!ok) return null;
-  const user: AuthUser = {
-    id: row.id,
-    username: row.username,
-    role: row.role,
-    visitorId: row.visitor_id,
-  };
+  const user = toAuthUser(row);
   await claimVisitorWorkouts(user, await getVisitorId());
   return user;
 }
 
-export async function signUp(username: string, password: string): Promise<AuthUser | string> {
+export async function addAccountEmail(userId: string, email: string): Promise<string | null> {
+  const emailError = validateEmail(email);
+  if (emailError) return emailError;
+  const normalized = normalizeEmail(email);
+  const taken = await findUserByEmail(normalized);
+  if (taken && taken.id !== userId) return "That email is already in use";
+  try {
+    const updated = await sql<{ id: string }>(
+      `update users
+       set email = $2
+       where id = $1
+       returning id`,
+      [userId, normalized],
+    );
+    return updated[0] ? null : "Account not found";
+  } catch {
+    return "That email is already in use";
+  }
+}
+
+export async function signUp(
+  username: string,
+  email: string,
+  password: string,
+): Promise<AuthUser | string> {
   await ensureDevUser();
   const usernameError = validateUsername(username);
   if (usernameError) return usernameError;
+  const emailError = validateEmail(email);
+  if (emailError) return emailError;
   const passwordError = validateSignupPassword(password);
   if (passwordError) return passwordError;
   if (normalizeUsername(username).toLowerCase() === DEV_USERNAME.toLowerCase()) {
@@ -225,6 +288,9 @@ export async function signUp(username: string, password: string): Promise<AuthUs
 
   const existing = await findUserByUsername(username);
   if (existing) return "That username is already taken";
+  const existingEmail = await findUserByEmail(email);
+  if (existingEmail) return "That email is already in use";
+  const normalizedEmail = normalizeEmail(email);
 
   const browserVisitorId = await getVisitorId();
   let visitorId = browserVisitorId;
@@ -238,11 +304,13 @@ export async function signUp(username: string, password: string): Promise<AuthUs
   const userId = randomUUID();
   try {
     await sql(
-      `insert into users (id, username, password_hash, role, visitor_id)
-       values ($1, $2, $3, 'user', $4)`,
-      [userId, normalizeUsername(username), await hashPassword(password), visitorId],
+      `insert into users (id, username, email, password_hash, role, visitor_id)
+       values ($1, $2, $3, $4, 'user', $5)`,
+      [userId, normalizeUsername(username), normalizedEmail, await hashPassword(password), visitorId],
     );
   } catch {
+    const emailTaken = await findUserByEmail(normalizedEmail);
+    if (emailTaken) return "That email is already in use";
     return "That username is already taken";
   }
 
@@ -254,6 +322,7 @@ export async function signUp(username: string, password: string): Promise<AuthUs
   return {
     id: userId,
     username: normalizeUsername(username),
+    email: normalizedEmail,
     role: "user",
     visitorId,
   };

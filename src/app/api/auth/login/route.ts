@@ -11,14 +11,14 @@ export async function POST(request: Request) {
     const user = await signIn(username, password);
     if (!user) {
       return Response.json(
-        { error: "Username or password is incorrect" },
+        { error: "Username, email, or password is incorrect" },
         { status: 401, headers: { "cache-control": "private, no-store" } },
       );
     }
     const token = await createSession(user.id);
     await setSessionCookie(token);
     return Response.json(
-      { username: user.username, role: user.role },
+      { username: user.username, role: user.role, needsEmail: !user.email && user.role !== "developer" },
       { headers: { "cache-control": "private, no-store" } },
     );
   } catch {

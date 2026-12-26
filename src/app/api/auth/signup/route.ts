@@ -5,10 +5,15 @@ export const runtime = "nodejs";
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as { username?: unknown; password?: unknown };
+    const body = (await request.json()) as {
+      username?: unknown;
+      email?: unknown;
+      password?: unknown;
+    };
     const username = typeof body.username === "string" ? body.username : "";
+    const email = typeof body.email === "string" ? body.email : "";
     const password = typeof body.password === "string" ? body.password : "";
-    const result = await signUp(username, password);
+    const result = await signUp(username, email, password);
     if (typeof result === "string") {
       return Response.json(
         { error: result },

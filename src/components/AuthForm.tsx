@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
   const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -19,16 +20,25 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
       const response = await fetch(mode === "login" ? "/api/auth/login" : "/api/auth/signup", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify(
+          mode === "login" ? { username, password } : { username, email, password },
+        ),
       });
       const data = (await response.json().catch(() => ({}))) as {
         error?: string;
         role?: string;
+        needsEmail?: boolean;
       };
       if (!response.ok) {
         throw new Error(data.error || "Could not continue");
       }
-      router.push(data.role === "developer" ? "/dev" : "/");
+      if (data.role === "developer") {
+        router.push("/dev");
+      } else if (data.needsEmail) {
+        router.push("/account");
+      } else {
+        router.push("/");
+      }
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not continue");
@@ -40,15 +50,30 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   return (
     <form onSubmit={onSubmit} className="space-y-4">
       <label className="block">
-        <span className="mb-1.5 block text-sm font-medium text-[var(--muted)]">Username</span>
+        <span className="mb-1.5 block text-sm font-medium text-[var(--muted)]">
+          {mode === "login" ? "Username or email" : "Username"}
+        </span>
         <input
           value={username}
           onChange={(event) => setUsername(event.target.value)}
-          autoComplete="username"
+          autoComplete={mode === "login" ? "username" : "username"}
           required
           className="field"
         />
       </label>
+      {mode === "signup" ? (
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-medium text-[var(--muted)]">Email</span>
+          <input
+            type="email"
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            autoComplete="email"
+            required
+            className="field"
+          />
+        </label>
+      ) : null}
       <label className="block">
         <span className="mb-1.5 block text-sm font-medium text-[var(--muted)]">Password</span>
         <input
