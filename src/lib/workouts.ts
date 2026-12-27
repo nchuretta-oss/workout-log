@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql, withTransaction, type QueryFn } from "./db";
+import { isWorkoutSport, toMeters, type WorkoutSport } from "./sports";
 import type {
   WeightUnit,
   WorkoutDetail,
@@ -11,6 +12,10 @@ type WorkoutRow = {
   id: string;
   performed_on: string;
   notes: string;
+  sport: string;
+  distance_meters: number | string | null;
+  duration_seconds: number | null;
+  pace_seconds: number | null;
   created_at: string | Date;
   updated_at: string | Date;
 };
@@ -41,10 +46,19 @@ function asDate(value: string | Date): string {
   return String(value).slice(0, 10);
 }
 
-function asWeight(value: number | string | null): number | null {
+function asNumber(value: number | string | null): number | null {
   if (value === null) return null;
   const number = typeof value === "number" ? value : Number(value);
   return Number.isFinite(number) ? number : null;
+}
+
+function asSport(value: string): WorkoutSport {
+  return isWorkoutSport(value) ? value : "strength";
+}
+
+function distanceMeters(input: WorkoutInput): number | null {
+  if (input.distanceValue === null) return null;
+  return Math.round(toMeters(input.distanceValue, input.distanceUnit) * 100) / 100;
 }
 
 async function insertExercises(
@@ -86,6 +100,10 @@ export async function listWorkouts(visitorId: string): Promise<WorkoutSummary[]>
         w.id,
         w.performed_on::text as performed_on,
         w.notes,
+        w.sport,
+        w.distance_meters,
+        w.duration_seconds,
+        w.pace_seconds,
         w.created_at,
         w.updated_at,
         (
@@ -109,6 +127,10 @@ export async function listWorkouts(visitorId: string): Promise<WorkoutSummary[]>
     id: row.id,
     performedOn: asDate(row.performed_on),
     notes: row.notes,
+    sport: asSport(row.sport),
+    distanceMeters: asNumber(row.distance_meters),
+    durationSeconds: row.duration_seconds,
+    paceSeconds: row.pace_seconds,
     exerciseNames: row.exercise_names ? row.exercise_names.split(", ") : [],
     setCount: Number(row.set_count) || 0,
     updatedAt: asIso(row.updated_at),
@@ -120,7 +142,8 @@ export async function getWorkout(
   workoutId: string,
 ): Promise<WorkoutDetail | null> {
   const workouts = await sql<WorkoutRow>(
-    `select id, performed_on::text as performed_on, notes, created_at, updated_at
+    `select id, performed_on::text as performed_on, notes, sport, distance_meters,
+            duration_seconds, pace_seconds, created_at, updated_at
      from workouts
      where id = $1 and visitor_id = $2`,
     [workoutId, visitorId],
@@ -148,6 +171,10 @@ export async function getWorkout(
     id: workout.id,
     performedOn: asDate(workout.performed_on),
     notes: workout.notes,
+    sport: asSport(workout.sport),
+    distanceMeters: asNumber(workout.distance_meters),
+    durationSeconds: workout.duration_seconds,
+    paceSeconds: workout.pace_seconds,
     createdAt: asIso(workout.created_at),
     updatedAt: asIso(workout.updated_at),
     exercises: exercises.map((exercise) => ({
@@ -161,7 +188,7 @@ export async function getWorkout(
           id: set.id,
           position: set.position,
           reps: set.reps,
-          weight: asWeight(set.weight),
+          weight: asNumber(set.weight),
           weightUnit: set.weight_unit,
           durationSeconds: set.duration_seconds,
         })),
@@ -177,9 +204,20 @@ export async function createWorkout(
   const workoutId = randomUUID();
   await withTransaction(async (query) => {
     await query(
-      `insert into workouts (id, visitor_id, user_id, performed_on, notes)
-       values ($1, $2, $3, $4, $5)`,
-      [workoutId, visitorId, userId ?? null, input.performedOn, input.notes],
+      `insert into workouts
+        (id, visitor_id, user_id, performed_on, notes, sport, distance_meters, duration_seconds, pace_seconds)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+      [
+        workoutId,
+        visitorId,
+        userId ?? null,
+        input.performedOn,
+        input.notes,
+        input.sport,
+        distanceMeters(input),
+        input.durationSeconds,
+        input.paceSeconds,
+      ],
     );
     await insertExercises(query, workoutId, input);
   });
@@ -200,9 +238,19 @@ export async function updateWorkout(
 
     await query(
       `update workouts
-       set performed_on = $3, notes = $4, updated_at = now()
+       set performed_on = $3, notes = $4, sport = $5, distance_meters = $6,
+           duration_seconds = $7, pace_seconds = $8, updated_at = now()
        where id = $1 and visitor_id = $2`,
-      [workoutId, visitorId, input.performedOn, input.notes],
+      [
+        workoutId,
+        visitorId,
+        input.performedOn,
+        input.notes,
+        input.sport,
+        distanceMeters(input),
+        input.durationSeconds,
+        input.paceSeconds,
+      ],
     );
     await query(`delete from workout_exercises where workout_id = $1`, [workoutId]);
     await insertExercises(query, workoutId, input);

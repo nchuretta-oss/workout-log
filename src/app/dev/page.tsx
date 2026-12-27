@@ -3,6 +3,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { LinkAccountsForm } from "@/components/LinkAccountsForm";
 import { requireDeveloper } from "@/lib/auth";
 import { listAccounts, listLinks } from "@/lib/coaching";
+import { sportLabel } from "@/lib/sports";
 import { listCourses, listPrograms } from "@/lib/training";
 
 export const dynamic = "force-dynamic";
@@ -43,7 +44,8 @@ export default async function DevHomePage() {
                 <li key={program.id} className="rounded-sm bg-[var(--panel-2)] p-3">
                   <p className="font-semibold">{program.title}</p>
                   <p className="text-sm text-[var(--muted)]">
-                    {program.workoutCount} {program.workoutCount === 1 ? "workout" : "workouts"}
+                    {sportLabel(program.sport)} · {program.workoutCount}{" "}
+                    {program.workoutCount === 1 ? "workout" : "workouts"}
                   </p>
                 </li>
               ))}

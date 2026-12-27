@@ -2,7 +2,9 @@ import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { requireUser } from "@/lib/auth";
 import { getAthleteCoach, getCoachProfile } from "@/lib/coaching";
-import { formatWorkoutDate } from "@/lib/format";
+import { formatDuration, formatWorkoutDate } from "@/lib/format";
+import { formatDistance, sportLabel } from "@/lib/sports";
+import { listFollowedPrograms } from "@/lib/training";
 import { listWorkouts } from "@/lib/workouts";
 
 export const dynamic = "force-dynamic";
@@ -12,6 +14,7 @@ export default async function HomePage() {
   const workouts = await listWorkouts(user.visitorId);
   const coachProfile = user.role === "coach" ? await getCoachProfile(user.id) : null;
   const linkedCoach = user.role === "athlete" ? await getAthleteCoach(user.id) : null;
+  const followedPrograms = user.role === "developer" ? [] : await listFollowedPrograms(user.id);
 
   return (
     <div className="min-h-screen">
@@ -80,11 +83,27 @@ export default async function HomePage() {
           </section>
         ) : null}
 
+        {followedPrograms.length > 0 ? (
+          <section className="panel mb-4 p-4">
+            <p className="kicker">Following</p>
+            <ul className="mt-3 space-y-2">
+              {followedPrograms.map((program) => (
+                <li key={program.id}>
+                  <Link href={`/programs/${program.id}`} className="block rounded-sm bg-[var(--panel-2)] px-3 py-2">
+                    <span className="font-semibold">{program.title}</span>
+                    <span className="ml-2 text-sm text-[var(--muted)]">{sportLabel(program.sport)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ) : null}
+
         {workouts.length === 0 ? (
           <section className="panel px-5 py-10 text-center">
             <p className="text-2xl font-bold">No sessions yet</p>
             <p className="mx-auto mt-2 max-w-md text-sm text-[var(--muted)]">
-              Log a session with the date, exercises, sets, reps, weight or duration, and notes.
+              Log swim, bike, run, strength, or another sport with the fields that fit that session.
             </p>
             <Link href="/workouts/new" className="btn-primary mt-6">
               Log your first workout
@@ -97,16 +116,27 @@ export default async function HomePage() {
                 <Link href={`/workouts/${workout.id}`} className="panel block p-4 transition hover:bg-[var(--panel-2)]">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="kicker">{formatWorkoutDate(workout.performedOn)}</p>
+                      <p className="kicker">
+                        {sportLabel(workout.sport)} · {formatWorkoutDate(workout.performedOn)}
+                      </p>
                       <p className="mt-1 truncate text-2xl font-bold">
-                        {workout.exerciseNames.join(" · ") || "Workout"}
+                        {workout.exerciseNames.join(" · ") || sportLabel(workout.sport)}
                       </p>
                       {workout.notes ? (
                         <p className="mt-1 line-clamp-2 text-sm text-[var(--muted)]">{workout.notes}</p>
                       ) : null}
                     </div>
                     <p className="shrink-0 text-sm font-semibold uppercase tracking-wide text-[var(--muted)]">
-                      {workout.setCount} {workout.setCount === 1 ? "set" : "sets"}
+                      {workout.sport === "strength"
+                        ? `${workout.setCount} ${workout.setCount === 1 ? "set" : "sets"}`
+                        : [
+                            formatDistance(workout.distanceMeters, workout.sport),
+                            workout.durationSeconds !== null
+                              ? formatDuration(workout.durationSeconds)
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" · ") || sportLabel(workout.sport)}
                     </p>
                   </div>
                 </Link>

@@ -1,14 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { sql, withTransaction } from "./db";
+import { isProgramSport, isWorkoutSport, type ProgramSport, type WorkoutSport } from "./sports";
 
 export type ProgramWorkoutInput = {
   title: string;
   notes: string;
+  sport: WorkoutSport;
 };
 
 export type ProgramInput = {
   title: string;
   description: string;
+  sport: ProgramSport;
   workouts: ProgramWorkoutInput[];
 };
 
@@ -27,7 +30,9 @@ export type ProgramSummary = {
   id: string;
   title: string;
   description: string;
+  sport: ProgramSport;
   workoutCount: number;
+  following: boolean;
 };
 
 export type CourseSummary = {
@@ -37,7 +42,7 @@ export type CourseSummary = {
   lessonCount: number;
 };
 
-export type ProgramDetail = ProgramInput & { id: string };
+export type ProgramDetail = ProgramInput & { id: string; following: boolean };
 export type CourseDetail = CourseInput & { id: string };
 
 function requireTitle(value: unknown, field: string): string {
@@ -57,6 +62,14 @@ function optionalText(value: unknown, field: string, max: number): string {
   return text;
 }
 
+function asProgramSport(value: unknown): ProgramSport {
+  return isProgramSport(value) ? value : "strength";
+}
+
+function asWorkoutSport(value: unknown): WorkoutSport {
+  return isWorkoutSport(value) ? value : "strength";
+}
+
 export function parseProgramInput(body: unknown): ProgramInput {
   if (!body || typeof body !== "object") throw new Error("Program data is required");
   const data = body as Record<string, unknown>;
@@ -65,12 +78,14 @@ export function parseProgramInput(body: unknown): ProgramInput {
   return {
     title: requireTitle(data.title, "Program title"),
     description: optionalText(data.description, "Program description", 4000),
+    sport: asProgramSport(data.sport),
     workouts: workoutsRaw.map((item, index) => {
       if (!item || typeof item !== "object") throw new Error(`Workout ${index + 1} is invalid`);
       const row = item as Record<string, unknown>;
       return {
         title: requireTitle(row.title, `Workout ${index + 1} title`),
         notes: optionalText(row.notes, `Workout ${index + 1} notes`, 4000),
+        sport: asWorkoutSport(row.sport),
       };
     }),
   };
@@ -95,58 +110,151 @@ export function parseCourseInput(body: unknown): CourseInput {
   };
 }
 
+function mapProgramSummary(row: {
+  id: string;
+  title: string;
+  description: string;
+  sport: string;
+  workout_count: number | string;
+  following?: boolean | string | number | null;
+}): ProgramSummary {
+  return {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    sport: asProgramSport(row.sport),
+    workoutCount: Number(row.workout_count) || 0,
+    following: Boolean(row.following),
+  };
+}
+
 export async function listPrograms(userId: string): Promise<ProgramSummary[]> {
   const rows = await sql<{
     id: string;
     title: string;
     description: string;
+    sport: string;
     workout_count: number | string;
   }>(
-    `select p.id, p.title, p.description,
+    `select p.id, p.title, p.description, p.sport,
             (select count(*) from program_workouts w where w.program_id = p.id) as workout_count
      from programs p
      where p.created_by = $1
      order by p.updated_at desc`,
     [userId],
   );
-  return rows.map((row) => ({
-    id: row.id,
-    title: row.title,
-    description: row.description,
-    workoutCount: Number(row.workout_count) || 0,
-  }));
+  return rows.map((row) => mapProgramSummary(row));
+}
+
+export async function listPublishedPrograms(userId: string): Promise<ProgramSummary[]> {
+  const rows = await sql<{
+    id: string;
+    title: string;
+    description: string;
+    sport: string;
+    workout_count: number | string;
+    following: boolean;
+  }>(
+    `select p.id, p.title, p.description, p.sport,
+            (select count(*) from program_workouts w where w.program_id = p.id) as workout_count,
+            exists(
+              select 1 from program_follows f
+              where f.program_id = p.id and f.user_id = $1
+            ) as following
+     from programs p
+     join users u on u.id = p.created_by
+     where u.role = 'developer'
+     order by p.updated_at desc`,
+    [userId],
+  );
+  return rows.map((row) => mapProgramSummary(row));
+}
+
+export async function listFollowedPrograms(userId: string): Promise<ProgramSummary[]> {
+  const programs = await listPublishedPrograms(userId);
+  return programs.filter((program) => program.following);
 }
 
 export async function getProgram(userId: string, programId: string): Promise<ProgramDetail | null> {
-  const programs = await sql<{ id: string; title: string; description: string }>(
-    `select id, title, description from programs where id = $1 and created_by = $2`,
-    [programId, userId],
+  return getVisibleProgram(userId, programId, true);
+}
+
+export async function getVisibleProgram(
+  userId: string,
+  programId: string,
+  ownerOnly = false,
+): Promise<ProgramDetail | null> {
+  const programs = await sql<{
+    id: string;
+    title: string;
+    description: string;
+    sport: string;
+    created_by: string;
+    following: boolean;
+  }>(
+    `select p.id, p.title, p.description, p.sport, p.created_by,
+            exists(
+              select 1 from program_follows f
+              where f.program_id = p.id and f.user_id = $2
+            ) as following
+     from programs p
+     join users u on u.id = p.created_by
+     where p.id = $1 and ($3::boolean = false or p.created_by = $2)
+       and (p.created_by = $2 or u.role = 'developer')`,
+    [programId, userId, ownerOnly],
   );
   const program = programs[0];
   if (!program) return null;
-  const workouts = await sql<{ title: string; notes: string }>(
-    `select title, notes from program_workouts where program_id = $1 order by position asc`,
+  const workouts = await sql<{ title: string; notes: string; sport: string }>(
+    `select title, notes, sport from program_workouts where program_id = $1 order by position asc`,
     [programId],
   );
-  return { id: program.id, title: program.title, description: program.description, workouts };
+  return {
+    id: program.id,
+    title: program.title,
+    description: program.description,
+    sport: asProgramSport(program.sport),
+    following: Boolean(program.following),
+    workouts: workouts.map((workout) => ({
+      title: workout.title,
+      notes: workout.notes,
+      sport: asWorkoutSport(workout.sport),
+    })),
+  };
 }
 
 export async function createProgram(userId: string, input: ProgramInput): Promise<string> {
   const programId = randomUUID();
   await withTransaction(async (query) => {
     await query(
-      `insert into programs (id, created_by, title, description) values ($1, $2, $3, $4)`,
-      [programId, userId, input.title, input.description],
+      `insert into programs (id, created_by, title, description, sport) values ($1, $2, $3, $4, $5)`,
+      [programId, userId, input.title, input.description, input.sport],
     );
     for (const [index, workout] of input.workouts.entries()) {
       await query(
-        `insert into program_workouts (id, program_id, position, title, notes)
-         values ($1, $2, $3, $4, $5)`,
-        [randomUUID(), programId, index, workout.title, workout.notes],
+        `insert into program_workouts (id, program_id, position, title, notes, sport)
+         values ($1, $2, $3, $4, $5, $6)`,
+        [randomUUID(), programId, index, workout.title, workout.notes, workout.sport],
       );
     }
   });
   return programId;
+}
+
+export async function followProgram(userId: string, programId: string): Promise<boolean> {
+  const program = await getVisibleProgram(userId, programId);
+  if (!program) return false;
+  await sql(
+    `insert into program_follows (user_id, program_id)
+     values ($1, $2)
+     on conflict (user_id, program_id) do nothing`,
+    [userId, programId],
+  );
+  return true;
+}
+
+export async function unfollowProgram(userId: string, programId: string): Promise<void> {
+  await sql(`delete from program_follows where user_id = $1 and program_id = $2`, [userId, programId]);
 }
 
 export async function listCourses(userId: string): Promise<CourseSummary[]> {

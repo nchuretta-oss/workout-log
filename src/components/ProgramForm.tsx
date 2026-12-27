@@ -2,14 +2,24 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import {
+  PROGRAM_SPORTS,
+  WORKOUT_SPORTS,
+  sportLabel,
+  type ProgramSport,
+  type WorkoutSport,
+} from "@/lib/sports";
 
-type WorkoutDraft = { title: string; notes: string };
+type WorkoutDraft = { title: string; notes: string; sport: WorkoutSport };
 
 export function ProgramForm() {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [workouts, setWorkouts] = useState<WorkoutDraft[]>([{ title: "", notes: "" }]);
+  const [sport, setSport] = useState<ProgramSport>("triathlon");
+  const [workouts, setWorkouts] = useState<WorkoutDraft[]>([
+    { title: "", notes: "", sport: "swim" },
+  ]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
@@ -24,6 +34,7 @@ export function ProgramForm() {
         body: JSON.stringify({
           title,
           description,
+          sport,
           workouts: workouts.filter((workout) => workout.title.trim()),
         }),
       });
@@ -45,6 +56,20 @@ export function ProgramForm() {
         <input value={title} onChange={(event) => setTitle(event.target.value)} required className="field" />
       </label>
       <label className="block">
+        <span className="mb-1.5 block text-sm font-medium text-[var(--muted)]">Sport</span>
+        <select
+          value={sport}
+          onChange={(event) => setSport(event.target.value as ProgramSport)}
+          className="field"
+        >
+          {PROGRAM_SPORTS.map((option) => (
+            <option key={option} value={option}>
+              {sportLabel(option)}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="block">
         <span className="mb-1.5 block text-sm font-medium text-[var(--muted)]">Description</span>
         <textarea
           value={description}
@@ -54,7 +79,7 @@ export function ProgramForm() {
         />
       </label>
       {workouts.map((workout, index) => (
-        <section key={index} className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-4">
+        <section key={index} className="panel p-4">
           <label className="block">
             <span className="mb-1.5 block text-sm font-medium text-[var(--muted)]">
               Workout {index + 1}
@@ -68,6 +93,26 @@ export function ProgramForm() {
               }
               className="field"
             />
+          </label>
+          <label className="mt-3 block">
+            <span className="mb-1.5 block text-sm font-medium text-[var(--muted)]">Sport</span>
+            <select
+              value={workout.sport}
+              onChange={(event) =>
+                setWorkouts((current) =>
+                  current.map((item, i) =>
+                    i === index ? { ...item, sport: event.target.value as WorkoutSport } : item,
+                  ),
+                )
+              }
+              className="field"
+            >
+              {WORKOUT_SPORTS.map((option) => (
+                <option key={option} value={option}>
+                  {sportLabel(option)}
+                </option>
+              ))}
+            </select>
           </label>
           <label className="mt-3 block">
             <span className="mb-1.5 block text-sm font-medium text-[var(--muted)]">Notes</span>
@@ -86,17 +131,13 @@ export function ProgramForm() {
       ))}
       <button
         type="button"
-        onClick={() => setWorkouts((current) => [...current, { title: "", notes: "" }])}
-        className="w-full rounded-2xl border border-[var(--line)] px-4 py-3 text-sm font-semibold"
+        onClick={() => setWorkouts((current) => [...current, { title: "", notes: "", sport: "run" }])}
+        className="panel w-full px-4 py-3 text-sm font-semibold"
       >
         Add workout
       </button>
       {error ? <p className="text-sm text-[var(--danger)]">{error}</p> : null}
-      <button
-        type="submit"
-        disabled={busy}
-        className="btn-primary w-full"
-      >
+      <button type="submit" disabled={busy} className="btn-primary w-full">
         {busy ? "Saving…" : "Save program"}
       </button>
     </form>

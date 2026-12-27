@@ -1,5 +1,5 @@
-import { requireApiDeveloper } from "@/lib/auth";
-import { createProgram, listPrograms, parseProgramInput } from "@/lib/training";
+import { requireApiDeveloper, requireApiUser } from "@/lib/auth";
+import { createProgram, listPublishedPrograms, parseProgramInput } from "@/lib/training";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -12,9 +12,9 @@ function json(data: unknown, status = 200) {
 }
 
 export async function GET() {
-  const user = await requireApiDeveloper();
+  const user = await requireApiUser();
   if (user instanceof Response) return user;
-  return json({ programs: await listPrograms(user.id) });
+  return json({ programs: await listPublishedPrograms(user.id) });
 }
 
 export async function POST(request: Request) {

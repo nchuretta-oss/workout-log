@@ -1,3 +1,10 @@
+import {
+  computePaceSeconds,
+  isWorkoutSport,
+  toMeters,
+  type DistanceUnit,
+  type WorkoutSport,
+} from "./sports";
 import type { WeightUnit, WorkoutInput } from "./types";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -50,24 +57,24 @@ function asWeightUnit(value: unknown): WeightUnit {
   throw new ValidationError("Weight unit must be lb or kg");
 }
 
-export function parseWorkoutInput(body: unknown): WorkoutInput {
-  if (!body || typeof body !== "object") {
-    throw new ValidationError("Workout data is required");
+function asDistanceUnit(value: unknown, sport: WorkoutSport): DistanceUnit {
+  if (value === "m" || value === "km" || value === "mi" || value === "yd") return value;
+  if (value === undefined || value === null || value === "") {
+    return sport === "swim" ? "m" : "km";
   }
-  const data = body as Record<string, unknown>;
-  const performedOn = asTrimmedString(data.performedOn, "Date", 10);
-  if (!DATE_RE.test(performedOn)) {
-    throw new ValidationError("Date must be YYYY-MM-DD");
+  throw new ValidationError("Distance unit must be m, km, mi, or yd");
+}
+
+function parseExercises(raw: unknown, required: boolean) {
+  if (!Array.isArray(raw) || raw.length === 0) {
+    if (required) throw new ValidationError("Add at least one exercise");
+    return [];
   }
-  const notes = asTrimmedString(data.notes ?? "", "Notes", MAX_NOTES);
-  if (!Array.isArray(data.exercises) || data.exercises.length === 0) {
-    throw new ValidationError("Add at least one exercise");
-  }
-  if (data.exercises.length > MAX_EXERCISES) {
+  if (raw.length > MAX_EXERCISES) {
     throw new ValidationError("Too many exercises");
   }
 
-  const exercises = data.exercises.map((exercise, exerciseIndex) => {
+  return raw.map((exercise, exerciseIndex) => {
     if (!exercise || typeof exercise !== "object") {
       throw new ValidationError(`Exercise ${exerciseIndex + 1} is invalid`);
     }
@@ -109,6 +116,42 @@ export function parseWorkoutInput(body: unknown): WorkoutInput {
     });
     return { name, notes: exerciseNotes, sets };
   });
+}
 
-  return { performedOn, notes, exercises };
+export function parseWorkoutInput(body: unknown): WorkoutInput {
+  if (!body || typeof body !== "object") {
+    throw new ValidationError("Workout data is required");
+  }
+  const data = body as Record<string, unknown>;
+  const performedOn = asTrimmedString(data.performedOn, "Date", 10);
+  if (!DATE_RE.test(performedOn)) {
+    throw new ValidationError("Date must be YYYY-MM-DD");
+  }
+  const notes = asTrimmedString(data.notes ?? "", "Notes", MAX_NOTES);
+  const sport = isWorkoutSport(data.sport) ? data.sport : "strength";
+  const distanceUnit = asDistanceUnit(data.distanceUnit, sport);
+  const distanceValue = asOptionalNumber(data.distanceValue, "Distance", 0, 100000, false);
+  const durationSeconds = asOptionalNumber(data.durationSeconds, "Duration", 0, 86400, true);
+  let paceSeconds = asOptionalNumber(data.paceSeconds, "Pace", 0, 86400, true);
+  const exercises = parseExercises(data.exercises ?? [], sport === "strength");
+
+  if (sport !== "strength" && distanceValue === null && durationSeconds === null && exercises.length === 0) {
+    throw new ValidationError("Add a distance, duration, or exercise for this session");
+  }
+
+  const distanceMeters = distanceValue === null ? null : toMeters(distanceValue, distanceUnit);
+  if (paceSeconds === null) {
+    paceSeconds = computePaceSeconds(sport, distanceMeters, durationSeconds);
+  }
+
+  return {
+    performedOn,
+    notes,
+    sport,
+    distanceValue,
+    distanceUnit,
+    durationSeconds,
+    paceSeconds,
+    exercises,
+  };
 }

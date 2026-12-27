@@ -4,6 +4,7 @@ import { AppHeader } from "@/components/AppHeader";
 import { DeleteWorkoutButton } from "@/components/DeleteWorkoutButton";
 import { requireUser } from "@/lib/auth";
 import { formatDuration, formatWorkoutDate } from "@/lib/format";
+import { formatDistance, formatPace, sportLabel } from "@/lib/sports";
 import { isVisitorId } from "@/lib/visitor";
 import { getWorkout } from "@/lib/workouts";
 
@@ -20,6 +21,12 @@ export default async function WorkoutDetailPage({
   const workout = await getWorkout(user.visitorId, id);
   if (!workout) notFound();
 
+  const sessionBits = [
+    formatDistance(workout.distanceMeters, workout.sport),
+    workout.durationSeconds !== null ? formatDuration(workout.durationSeconds) : null,
+    formatPace(workout.sport, workout.paceSeconds),
+  ].filter(Boolean);
+
   return (
     <div className="min-h-screen">
       <AppHeader
@@ -32,8 +39,13 @@ export default async function WorkoutDetailPage({
       <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
         <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="kicker">{formatWorkoutDate(workout.performedOn)}</p>
-            <h2 className="mt-1 text-4xl font-bold leading-none">Workout</h2>
+            <p className="kicker">
+              {sportLabel(workout.sport)} · {formatWorkoutDate(workout.performedOn)}
+            </p>
+            <h2 className="mt-1 text-4xl font-bold leading-none">{sportLabel(workout.sport)}</h2>
+            {sessionBits.length > 0 ? (
+              <p className="mt-2 text-sm text-[var(--muted)]">{sessionBits.join(" · ")}</p>
+            ) : null}
           </div>
           <div className="flex flex-wrap items-start gap-2">
             <Link href={`/workouts/${workout.id}/edit`} className="btn-primary">
@@ -52,10 +64,7 @@ export default async function WorkoutDetailPage({
 
         <div className="space-y-4">
           {workout.exercises.map((exercise) => (
-            <section
-              key={exercise.id}
-              className="panel p-4"
-            >
+            <section key={exercise.id} className="panel p-4">
               <h3 className="text-lg font-semibold">{exercise.name}</h3>
               {exercise.notes ? (
                 <p className="mt-1 text-sm text-[var(--muted)]">{exercise.notes}</p>

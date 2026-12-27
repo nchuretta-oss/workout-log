@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { WorkoutForm } from "@/components/WorkoutForm";
 import { requireUser } from "@/lib/auth";
+import { displayDistance } from "@/lib/sports";
 import { isVisitorId } from "@/lib/visitor";
 import type { WorkoutInput } from "@/lib/types";
 import { getWorkout } from "@/lib/workouts";
@@ -20,9 +21,15 @@ export default async function EditWorkoutPage({
   const workout = await getWorkout(user.visitorId, id);
   if (!workout) notFound();
 
+  const distance = displayDistance(workout.distanceMeters, workout.sport);
   const initial: WorkoutInput = {
     performedOn: workout.performedOn,
     notes: workout.notes,
+    sport: workout.sport,
+    distanceValue: distance?.value ?? null,
+    distanceUnit: distance?.unit ?? (workout.sport === "swim" ? "m" : "km"),
+    durationSeconds: workout.durationSeconds,
+    paceSeconds: workout.paceSeconds,
     exercises: workout.exercises.map((exercise) => ({
       name: exercise.name,
       notes: exercise.notes,
