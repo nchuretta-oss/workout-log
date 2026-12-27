@@ -8,7 +8,8 @@ import { getVisitorId } from "./visitor";
 export const SESSION_COOKIE = "nf_session";
 const SESSION_DAYS = 60;
 const DEV_USERNAME = "Dev";
-const DEV_PASSWORD = "pass";
+const DEV_PASSWORD = "Bald34gLe214#";
+const devSync = globalThis as unknown as { nickfitDevPasswordReady?: boolean };
 
 export type UserRole = "user" | "developer" | "coach" | "athlete";
 
@@ -80,11 +81,23 @@ function toAuthUser(row: UserRow): AuthUser {
 }
 
 export async function ensureDevUser(): Promise<void> {
-  const existing = await sql<{ id: string }>(
-    `select id from users where lower(username) = lower($1)`,
+  if (devSync.nickfitDevPasswordReady) return;
+
+  const existing = await sql<{ id: string; password_hash: string }>(
+    `select id, password_hash from users where lower(username) = lower($1)`,
     [DEV_USERNAME],
   );
-  if (existing[0]) return;
+  if (existing[0]) {
+    const matches = await verifyPassword(DEV_PASSWORD, existing[0].password_hash);
+    if (!matches) {
+      await sql(`update users set password_hash = $2 where id = $1`, [
+        existing[0].id,
+        await hashPassword(DEV_PASSWORD),
+      ]);
+    }
+    devSync.nickfitDevPasswordReady = true;
+    return;
+  }
 
   const visitorId = randomUUID();
   await sql(`insert into visitors (id) values ($1) on conflict (id) do nothing`, [visitorId]);
@@ -97,6 +110,18 @@ export async function ensureDevUser(): Promise<void> {
   } catch {
     // Another request created the developer account first.
   }
+  const created = await sql<{ id: string; password_hash: string }>(
+    `select id, password_hash from users where lower(username) = lower($1)`,
+    [DEV_USERNAME],
+  );
+  if (!created[0]) return;
+  if (!(await verifyPassword(DEV_PASSWORD, created[0].password_hash))) {
+    await sql(`update users set password_hash = $2 where id = $1`, [
+      created[0].id,
+      await hashPassword(DEV_PASSWORD),
+    ]);
+  }
+  devSync.nickfitDevPasswordReady = true;
 }
 
 async function findUserByUsername(username: string): Promise<UserRow | null> {
