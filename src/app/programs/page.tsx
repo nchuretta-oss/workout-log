@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
-import { requireUser } from "@/lib/auth";
+import { canManagePrograms, requireUser } from "@/lib/auth";
 import { sportLabel } from "@/lib/sports";
 import { listPublishedPrograms } from "@/lib/training";
 
@@ -16,9 +16,16 @@ export default async function ProgramsPage() {
       <main className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
         <p className="kicker">Training plans</p>
         <h2 className="mt-1 text-4xl font-bold leading-none">Programs</h2>
-        <p className="mt-2 mb-5 text-sm text-[var(--muted)]">
-          Open a program to follow it and log the sessions.
-        </p>
+        <div className="mt-2 mb-5 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-[var(--muted)]">
+            Open a program to follow it and log the sessions.
+          </p>
+          {canManagePrograms(user.role) ? (
+            <Link href="/programs/new" className="btn-primary">
+              Add program
+            </Link>
+          ) : null}
+        </div>
         {programs.length === 0 ? (
           <section className="panel p-5 text-sm text-[var(--muted)]">No programs yet.</section>
         ) : (

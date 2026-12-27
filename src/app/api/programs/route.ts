@@ -1,4 +1,4 @@
-import { requireApiDeveloper, requireApiUser } from "@/lib/auth";
+import { requireApiProgramEditor, requireApiUser } from "@/lib/auth";
 import { createProgram, listPublishedPrograms, parseProgramInput } from "@/lib/training";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const user = await requireApiDeveloper();
+    const user = await requireApiProgramEditor();
     if (user instanceof Response) return user;
     const input = parseProgramInput(await request.json());
     const id = await createProgram(user.id, input);

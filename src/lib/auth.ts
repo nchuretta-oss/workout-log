@@ -239,6 +239,22 @@ export async function requireApiDeveloper(): Promise<AuthUser | Response> {
   return user;
 }
 
+export function canManagePrograms(role: UserRole): boolean {
+  return role === "developer" || role === "coach";
+}
+
+export async function requireApiProgramEditor(): Promise<AuthUser | Response> {
+  const user = await requireApiUser();
+  if (user instanceof Response) return user;
+  if (!canManagePrograms(user.role)) {
+    return Response.json(
+      { error: "Coach or developer access required" },
+      { status: 403, headers: { "cache-control": "private, no-store" } },
+    );
+  }
+  return user;
+}
+
 export async function signIn(identifier: string, password: string): Promise<AuthUser | null> {
   await ensureDevUser();
   const row = await findUserByLogin(identifier);

@@ -10,15 +10,32 @@ import {
   type WorkoutSport,
 } from "@/lib/sports";
 
-type WorkoutDraft = { title: string; notes: string; sport: WorkoutSport };
+type LibraryWorkout = {
+  id: string;
+  title: string;
+  sport: WorkoutSport;
+};
 
-export function ProgramForm() {
+type WorkoutDraft = {
+  title: string;
+  notes: string;
+  sport: WorkoutSport;
+  structuredWorkoutId: string;
+};
+
+export function ProgramForm({
+  library,
+  afterSave,
+}: {
+  library: LibraryWorkout[];
+  afterSave: string;
+}) {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [sport, setSport] = useState<ProgramSport>("triathlon");
   const [workouts, setWorkouts] = useState<WorkoutDraft[]>([
-    { title: "", notes: "", sport: "swim" },
+    { title: "", notes: "", sport: "swim", structuredWorkoutId: "" },
   ]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -35,12 +52,17 @@ export function ProgramForm() {
           title,
           description,
           sport,
-          workouts: workouts.filter((workout) => workout.title.trim()),
+          workouts: workouts
+            .filter((workout) => workout.title.trim() || workout.structuredWorkoutId)
+            .map((workout) => ({
+              ...workout,
+              structuredWorkoutId: workout.structuredWorkoutId || null,
+            })),
         }),
       });
       const data = (await response.json().catch(() => ({}))) as { error?: string };
       if (!response.ok) throw new Error(data.error || "Could not save program");
-      router.push("/dev");
+      router.push(afterSave);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save program");
@@ -81,6 +103,37 @@ export function ProgramForm() {
       {workouts.map((workout, index) => (
         <section key={index} className="panel p-4">
           <label className="block">
+            <span className="mb-1.5 block text-sm font-medium text-[var(--muted)]">
+              Structured workout
+            </span>
+            <select
+              value={workout.structuredWorkoutId}
+              onChange={(event) => {
+                const selected = library.find((item) => item.id === event.target.value);
+                setWorkouts((current) =>
+                  current.map((item, i) =>
+                    i === index
+                      ? {
+                          ...item,
+                          structuredWorkoutId: event.target.value,
+                          title: selected?.title ?? item.title,
+                          sport: selected?.sport ?? item.sport,
+                        }
+                      : item,
+                  ),
+                );
+              }}
+              className="field"
+            >
+              <option value="">No structured workout</option>
+              {library.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title} · {sportLabel(item.sport)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="mt-3 block">
             <span className="mb-1.5 block text-sm font-medium text-[var(--muted)]">
               Workout {index + 1}
             </span>
@@ -131,7 +184,12 @@ export function ProgramForm() {
       ))}
       <button
         type="button"
-        onClick={() => setWorkouts((current) => [...current, { title: "", notes: "", sport: "run" }])}
+        onClick={() =>
+          setWorkouts((current) => [
+            ...current,
+            { title: "", notes: "", sport: "run", structuredWorkoutId: "" },
+          ])
+        }
         className="panel w-full px-4 py-3 text-sm font-semibold"
       >
         Add workout

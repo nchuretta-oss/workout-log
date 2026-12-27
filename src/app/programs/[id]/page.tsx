@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/AppHeader";
 import { FollowProgramButton } from "@/components/FollowProgramButton";
+import { StructurePreview } from "@/components/StructurePreview";
 import { requireUser } from "@/lib/auth";
 import { sportLabel } from "@/lib/sports";
 import { getVisibleProgram } from "@/lib/training";
@@ -37,18 +38,23 @@ export default async function ProgramDetailPage({
             <p className="text-sm text-[var(--muted)]">This program has no sessions yet.</p>
           ) : (
             program.workouts.map((workout, index) => (
-              <article key={`${workout.title}-${index}`} className="panel p-4">
-                <p className="kicker">{sportLabel(workout.sport)}</p>
-                <h3 className="mt-1 text-2xl font-bold">{workout.title}</h3>
-                {workout.notes ? (
-                  <p className="mt-2 text-sm text-[var(--muted)]">{workout.notes}</p>
+              <article key={`${workout.title}-${index}`} className="space-y-3">
+                <div className="panel p-4">
+                  <p className="kicker">{sportLabel(workout.sport)}</p>
+                  <h3 className="mt-1 text-2xl font-bold">{workout.title}</h3>
+                  {workout.notes ? (
+                    <p className="mt-2 text-sm text-[var(--muted)]">{workout.notes}</p>
+                  ) : null}
+                  <Link
+                    href={`/workouts/new?sport=${workout.sport}&program=${program.id}&item=${index}`}
+                    className="btn-primary mt-4"
+                  >
+                    Log this session
+                  </Link>
+                </div>
+                {workout.steps.length > 0 ? (
+                  <StructurePreview steps={workout.steps} sport={workout.sport} />
                 ) : null}
-                <Link
-                  href={`/workouts/new?sport=${workout.sport}`}
-                  className="btn-primary mt-4"
-                >
-                  Log this session
-                </Link>
               </article>
             ))
           )}

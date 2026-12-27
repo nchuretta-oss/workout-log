@@ -1,11 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { sql, withTransaction } from "./db";
 import { isProgramSport, isWorkoutSport, type ProgramSport, type WorkoutSport } from "./sports";
+import { parseStructuredWorkoutInput, parseStoredSteps, type StructuredStep } from "./structure-plan";
 
 export type ProgramWorkoutInput = {
   title: string;
   notes: string;
   sport: WorkoutSport;
+  structuredWorkoutId: string | null;
+  steps: StructuredStep[];
 };
 
 export type ProgramInput = {
@@ -82,10 +85,24 @@ export function parseProgramInput(body: unknown): ProgramInput {
     workouts: workoutsRaw.map((item, index) => {
       if (!item || typeof item !== "object") throw new Error(`Workout ${index + 1} is invalid`);
       const row = item as Record<string, unknown>;
+      const steps =
+        Array.isArray(row.steps) && row.steps.length > 0
+          ? parseStructuredWorkoutInput({
+              title: typeof row.title === "string" && row.title.trim() ? row.title : `Workout ${index + 1}`,
+              sport: asWorkoutSport(row.sport),
+              notes: "",
+              steps: row.steps,
+            }).steps
+          : [];
       return {
         title: requireTitle(row.title, `Workout ${index + 1} title`),
         notes: optionalText(row.notes, `Workout ${index + 1} notes`, 4000),
         sport: asWorkoutSport(row.sport),
+        structuredWorkoutId:
+          typeof row.structuredWorkoutId === "string" && row.structuredWorkoutId
+            ? row.structuredWorkoutId
+            : null,
+        steps,
       };
     }),
   };
@@ -163,7 +180,7 @@ export async function listPublishedPrograms(userId: string): Promise<ProgramSumm
             ) as following
      from programs p
      join users u on u.id = p.created_by
-     where u.role = 'developer'
+     where u.role in ('developer', 'coach')
      order by p.updated_at desc`,
     [userId],
   );
@@ -200,13 +217,20 @@ export async function getVisibleProgram(
      from programs p
      join users u on u.id = p.created_by
      where p.id = $1 and ($3::boolean = false or p.created_by = $2)
-       and (p.created_by = $2 or u.role = 'developer')`,
+       and (p.created_by = $2 or u.role in ('developer', 'coach'))`,
     [programId, userId, ownerOnly],
   );
   const program = programs[0];
   if (!program) return null;
-  const workouts = await sql<{ title: string; notes: string; sport: string }>(
-    `select title, notes, sport from program_workouts where program_id = $1 order by position asc`,
+  const workouts = await sql<{
+    title: string;
+    notes: string;
+    sport: string;
+    structured_workout_id: string | null;
+    steps: unknown;
+  }>(
+    `select title, notes, sport, structured_workout_id, steps
+     from program_workouts where program_id = $1 order by position asc`,
     [programId],
   );
   return {
@@ -219,22 +243,54 @@ export async function getVisibleProgram(
       title: workout.title,
       notes: workout.notes,
       sport: asWorkoutSport(workout.sport),
+      structuredWorkoutId: workout.structured_workout_id,
+      steps: parseStoredSteps(workout.steps),
     })),
   };
 }
 
 export async function createProgram(userId: string, input: ProgramInput): Promise<string> {
   const programId = randomUUID();
+  const { getStructuredWorkout } = await import("./structure");
+  const resolved: ProgramWorkoutInput[] = [];
+  for (const [index, workout] of input.workouts.entries()) {
+    let steps = workout.steps ?? [];
+    let title = workout.title;
+    let sport = workout.sport;
+    const structuredId = workout.structuredWorkoutId;
+    if (structuredId) {
+      const structured = await getStructuredWorkout(userId, structuredId);
+      if (!structured) throw new Error(`Workout ${index + 1} is not in your builder library`);
+      steps = structured.steps;
+      title = title || structured.title;
+      sport = structured.sport;
+    }
+    resolved.push({ ...workout, title, sport, structuredWorkoutId: structuredId, steps });
+  }
   await withTransaction(async (query) => {
     await query(
       `insert into programs (id, created_by, title, description, sport) values ($1, $2, $3, $4, $5)`,
       [programId, userId, input.title, input.description, input.sport],
     );
-    for (const [index, workout] of input.workouts.entries()) {
+    for (const [index, workout] of resolved.entries()) {
+      const steps = workout.steps ?? [];
+      const title = workout.title;
+      const sport = workout.sport;
+      const structuredId = workout.structuredWorkoutId;
       await query(
-        `insert into program_workouts (id, program_id, position, title, notes, sport)
-         values ($1, $2, $3, $4, $5, $6)`,
-        [randomUUID(), programId, index, workout.title, workout.notes, workout.sport],
+        `insert into program_workouts
+          (id, program_id, position, title, notes, sport, structured_workout_id, steps)
+         values ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
+        [
+          randomUUID(),
+          programId,
+          index,
+          title,
+          workout.notes,
+          sport,
+          structuredId,
+          JSON.stringify(steps),
+        ],
       );
     }
   });
