@@ -8,8 +8,11 @@ import { getVisitorId } from "./visitor";
 export const SESSION_COOKIE = "nf_session";
 const SESSION_DAYS = 60;
 const DEV_USERNAME = "Dev";
-const DEV_PASSWORD = "Bald34gLe214#";
 const devSync = globalThis as unknown as { nickfitDevPasswordReady?: boolean };
+
+function configuredDevPassword(): string {
+  return process.env.NICKFIT_DEV_PASSWORD ?? "";
+}
 
 export type UserRole = "user" | "developer" | "coach" | "athlete";
 
@@ -83,16 +86,20 @@ function toAuthUser(row: UserRow): AuthUser {
 export async function ensureDevUser(): Promise<void> {
   if (devSync.nickfitDevPasswordReady) return;
 
+  const password = configuredDevPassword();
+  // Without the app secret, leave an existing developer account alone and do not create one.
+  if (!password) return;
+
   const existing = await sql<{ id: string; password_hash: string }>(
     `select id, password_hash from users where lower(username) = lower($1)`,
     [DEV_USERNAME],
   );
   if (existing[0]) {
-    const matches = await verifyPassword(DEV_PASSWORD, existing[0].password_hash);
+    const matches = await verifyPassword(password, existing[0].password_hash);
     if (!matches) {
       await sql(`update users set password_hash = $2 where id = $1`, [
         existing[0].id,
-        await hashPassword(DEV_PASSWORD),
+        await hashPassword(password),
       ]);
     }
     devSync.nickfitDevPasswordReady = true;
@@ -105,7 +112,7 @@ export async function ensureDevUser(): Promise<void> {
     await sql(
       `insert into users (id, username, password_hash, role, visitor_id)
        values ($1, $2, $3, 'developer', $4)`,
-      [randomUUID(), DEV_USERNAME, await hashPassword(DEV_PASSWORD), visitorId],
+      [randomUUID(), DEV_USERNAME, await hashPassword(password), visitorId],
     );
   } catch {
     // Another request created the developer account first.
@@ -115,10 +122,10 @@ export async function ensureDevUser(): Promise<void> {
     [DEV_USERNAME],
   );
   if (!created[0]) return;
-  if (!(await verifyPassword(DEV_PASSWORD, created[0].password_hash))) {
+  if (!(await verifyPassword(password, created[0].password_hash))) {
     await sql(`update users set password_hash = $2 where id = $1`, [
       created[0].id,
-      await hashPassword(DEV_PASSWORD),
+      await hashPassword(password),
     ]);
   }
   devSync.nickfitDevPasswordReady = true;
