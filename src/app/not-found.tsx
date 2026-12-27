@@ -2,6 +2,8 @@ import Link from "next/link";
 import { AppHeader } from "@/components/AppHeader";
 import { getSessionUser } from "@/lib/auth";
 
+export const dynamic = "force-dynamic";
+
 export default async function NotFound() {
   const user = await getSessionUser();
   return (

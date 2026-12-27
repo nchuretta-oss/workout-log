@@ -14,6 +14,13 @@ function configuredDevPassword(): string {
   return process.env.NICKFIT_DEV_PASSWORD ?? "";
 }
 
+function isProductionBuild(): boolean {
+  return (
+    process.env.NEXT_PHASE === "phase-production-build" ||
+    process.env.npm_lifecycle_event === "build"
+  );
+}
+
 export type UserRole = "user" | "developer" | "coach" | "athlete";
 
 export type AuthUser = {
@@ -84,6 +91,8 @@ function toAuthUser(row: UserRow): AuthUser {
 }
 
 export async function ensureDevUser(): Promise<void> {
+  // The host build runs before migrations, so the users table may not exist yet.
+  if (isProductionBuild()) return;
   if (devSync.nickfitDevPasswordReady) return;
 
   const password = configuredDevPassword();
@@ -215,6 +224,7 @@ export async function clearSessionCookie(): Promise<void> {
 }
 
 export async function getSessionUser(): Promise<AuthUser | null> {
+  if (isProductionBuild()) return null;
   await ensureDevUser();
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
